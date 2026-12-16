@@ -3645,7 +3645,11 @@ export default function App() {
 
   const handleMediaTypeChange = (newType: MediaType) => {
     mediaTypeRef.current = newType;
-    updateField('media_type', newType);
+    setFormData((p: any) => ({
+      ...p,
+      media_type: newType,
+      ...(newType === 'movie' && p.play_priority === 'Viendo' ? { play_priority: '' } : {}),
+    }));
     setSuggestions([]);
     if (showSuggestions && formData.title && formData.title.trim().length >= 2) {
       runTMDBSearch(formData.title, newType);
@@ -4010,11 +4014,16 @@ export default function App() {
     [activeFilter]
   );
 
-  const movePriority = (index: number, direction: 'up' | 'down') => {
+  const movePriority = (prioName: string, direction: 'up' | 'down', visibleList: string[]) => {
+    const visibleIdx = visibleList.indexOf(prioName);
+    const targetVisibleIdx = direction === 'up' ? visibleIdx - 1 : visibleIdx + 1;
+    if (visibleIdx === -1 || targetVisibleIdx < 0 || targetVisibleIdx >= visibleList.length) return;
+    const neighborName = visibleList[targetVisibleIdx];
     const next = [...priorityOptions];
-    const targetIdx = direction === 'up' ? index - 1 : index + 1;
-    if (targetIdx < 0 || targetIdx >= next.length) return;
-    [next[index], next[targetIdx]] = [next[targetIdx], next[index]];
+    const idxA = next.indexOf(prioName);
+    const idxB = next.indexOf(neighborName);
+    if (idxA === -1 || idxB === -1) return;
+    [next[idxA], next[idxB]] = [next[idxB], next[idxA]];
     setPriorityOptions(next);
   };
 
@@ -4044,8 +4053,9 @@ export default function App() {
         const isFallback = key === 'Sin Tier';
         return isFallback ? !w.tier || w.tier === 'Sin Tier' : w.tier === key;
       }
+      const effectivePrio = mediaType === 'movie' && w.play_priority === 'Viendo' ? 'Sin Prioridad' : w.play_priority;
       const isFallback = key === 'Sin Prioridad';
-      return isFallback ? !w.play_priority || w.play_priority === 'Sin Prioridad' : w.play_priority === key;
+      return isFallback ? !effectivePrio || effectivePrio === 'Sin Prioridad' : effectivePrio === key;
     };
 
     const addSection = (key: string, title: string, sortField: string) => {
@@ -4155,7 +4165,8 @@ export default function App() {
         addSection('ranking', 'Ranking por Horas', 'hours');
       }
     } else {
-      priorityOptions.forEach((prio) => {
+      const tabPriorities = mediaType === 'movie' ? priorityOptions.filter((prio) => prio !== 'Viendo') : priorityOptions;
+      tabPriorities.forEach((prio) => {
         addSection(prio, prio, 'play_priority_rank');
       });
     }
@@ -4380,7 +4391,8 @@ export default function App() {
       const mediaType: MediaType = formData.media_type === 'series' ? 'series' : 'movie';
       const status: WatchStatus = formData.status === 'pendiente' ? 'pendiente' : 'visto';
       const tier = status === 'visto' ? formData.tier || 'Sin Tier' : null;
-      const prio = status === 'pendiente' ? formData.play_priority || 'Sin Prioridad' : null;
+      const effectiveFormPrio = formData.media_type === 'movie' && formData.play_priority === 'Viendo' ? '' : formData.play_priority;
+      const prio = status === 'pendiente' ? effectiveFormPrio || 'Sin Prioridad' : null;
 
       let totalMins = 0;
       let dispY = 0;
@@ -6317,19 +6329,22 @@ export default function App() {
               ORDEN DE CATEGORÍAS
             </Text>
             <ScrollView contentContainerStyle={{ gap: 10 }}>
-              {priorityOptions.map((prio, index) => (
-                <View key={prio} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: THEME.colors.input, padding: 10, borderRadius: 10, justifyContent: 'space-between' }}>
-                  <Text style={{ color: THEME.colors.text, fontWeight: 'bold', flex: 1 }}>{prio}</Text>
-                  <View style={{ flexDirection: 'row', gap: 5 }}>
-                    <TouchableOpacity onPress={() => movePriority(index, 'up')} disabled={index === 0} style={{ padding: 5, opacity: index === 0 ? 0.3 : 1 }}>
-                      <Ionicons name="arrow-up-circle" size={24} color={THEME.colors.accent} />
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => movePriority(index, 'down')} disabled={index === priorityOptions.length - 1} style={{ padding: 5, opacity: index === priorityOptions.length - 1 ? 0.3 : 1 }}>
-                      <Ionicons name="arrow-down-circle" size={24} color={THEME.colors.accent} />
-                    </TouchableOpacity>
+              {(() => {
+                const visiblePriorities = currentTab === 'movie_pending' ? priorityOptions.filter((p) => p !== 'Viendo') : priorityOptions;
+                return visiblePriorities.map((prio, index) => (
+                  <View key={prio} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: THEME.colors.input, padding: 10, borderRadius: 10, justifyContent: 'space-between' }}>
+                    <Text style={{ color: THEME.colors.text, fontWeight: 'bold', flex: 1 }}>{prio}</Text>
+                    <View style={{ flexDirection: 'row', gap: 5 }}>
+                      <TouchableOpacity onPress={() => movePriority(prio, 'up', visiblePriorities)} disabled={index === 0} style={{ padding: 5, opacity: index === 0 ? 0.3 : 1 }}>
+                        <Ionicons name="arrow-up-circle" size={24} color={THEME.colors.accent} />
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={() => movePriority(prio, 'down', visiblePriorities)} disabled={index === visiblePriorities.length - 1} style={{ padding: 5, opacity: index === visiblePriorities.length - 1 ? 0.3 : 1 }}>
+                        <Ionicons name="arrow-down-circle" size={24} color={THEME.colors.accent} />
+                      </TouchableOpacity>
+                    </View>
                   </View>
-                </View>
-              ))}
+                ));
+              })()}
             </ScrollView>
             <TouchableOpacity style={{ backgroundColor: THEME.colors.accent, paddingVertical: 10, marginTop: 20, borderRadius: 20, alignItems: 'center' }} onPress={() => setCategoryOrderModalVisible(false)}>
               <Text style={{ color: THEME.colors.input, fontWeight: 'bold' }}>LISTO</Text>
@@ -6999,8 +7014,8 @@ export default function App() {
                 <View style={styles.conditionalBlock}>
                   <MultiSelect
                     label="Categoría"
-                    options={priorityOptions}
-                    selectedValues={formData.play_priority ? [formData.play_priority] : []}
+                    options={formData.media_type === 'movie' ? priorityOptions.filter((o) => o !== 'Viendo') : priorityOptions}
+                    selectedValues={formData.play_priority && !(formData.media_type === 'movie' && formData.play_priority === 'Viendo') ? [formData.play_priority] : []}
                     onToggle={(val: string) => updateField('play_priority', val)}
                     onAddOption={(val: string) => addNewOption('priority', val)}
                     onRemoveOption={(val: string) => removeOption('priority', val)}
@@ -8746,7 +8761,7 @@ export default function App() {
           <View style={{ width: width * 0.88, backgroundColor: THEME.colors.card, borderRadius: 20, padding: 22, borderWidth: 2, borderColor: THEME.colors.accent }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15, borderBottomWidth: 1, borderBottomColor: THEME.colors.border, paddingBottom: 10 }}>
               <Text style={{ fontSize: 13, color: THEME.colors.accent, fontFamily: THEME.fonts.retro, fontWeight: 'normal' }}>
-                📋 CHANGELOG v1.0.0
+                📋 CHANGELOG v1.0.1
               </Text>
               <TouchableOpacity onPress={() => setChangelogModalVisible(false)} style={{ padding: 4 }}>
                 <Ionicons name="close-circle" size={22} color={THEME.colors.textMuted} />
@@ -8754,6 +8769,7 @@ export default function App() {
             </View>
             <ScrollView style={{ maxHeight: 300, marginBottom: 15 }}>
               <Text style={{ color: THEME.colors.text, fontSize: 12, lineHeight: 19, fontFamily: THEME.fonts.body }}>
+                • v1.0.1: Eliminada la categoría "Viendo" en Películas pendientes (se mantiene en Series) y mejoras de rendimiento al navegar por listas largas.{'\n\n'}
                 • Lanzamiento inicial de WatchTracker para Películas y Series.{'\n\n'}
                 • 4 pestañas principales: Pelis (Tier List), Pend. Pelis, Series (Tier List) y Pend. Series.{'\n\n'}
                 • Integración bilingüe con TMDB (búsqueda en castellano e inglés con resultados en castellano, carátulas, géneros, sinopsis y cálculo automático de duración).{'\n\n'}
@@ -9038,7 +9054,7 @@ export default function App() {
               </Text>
 
               <View style={{ alignItems: 'center', backgroundColor: THEME.colors.cardDark, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: THEME.colors.border, gap: 10 }}>
-                <Text style={{ fontSize: 11, color: THEME.colors.textMuted, fontFamily: THEME.fonts.retro, fontWeight: 'normal' }}>v1.0.0</Text>
+                <Text style={{ fontSize: 11, color: THEME.colors.textMuted, fontFamily: THEME.fonts.retro, fontWeight: 'normal' }}>v1.0.1</Text>
                 <TouchableOpacity onPress={() => setChangelogModalVisible(true)} style={{ backgroundColor: THEME.colors.accentSoft, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: THEME.colors.accent }}>
                   <Text style={{ fontSize: 9, color: THEME.colors.accent, fontFamily: THEME.fonts.retro, fontWeight: 'normal' }}>📋 CHANGELOG</Text>
                 </TouchableOpacity>
