@@ -38,12 +38,26 @@
       ],
       "expo-font"
     ],
+    "updates": {
+      "url": "https://u.expo.dev/b4fd962c-8c6f-40ad-8340-a8eae9978793",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 3000
+    },
+    "runtimeVersion": "1.0.0",
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
     },
     "extra": {
-      "router": {}
-    }
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "b4fd962c-8c6f-40ad-8340-a8eae9978793"
+      }
+    },
+    "owner": "diegoqm"
   }
 }
