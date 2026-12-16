@@ -3390,9 +3390,10 @@ export default function App() {
   };
 
   const libraryPeopleIndex = useMemo(() => {
+    if (!searchModalVisible || searchType !== 'cast') return [];
     const map = new Map<
       string,
-      { name: string; profilePath?: string; kind: 'director' | 'cast'; itemIds: Set<number> }
+      { name: string; normName: string; profilePath?: string; kind: 'director' | 'cast'; itemIds: Set<number> }
     >();
     items.forEach((w) => {
       if (!Array.isArray(w.credits)) return;
@@ -3407,6 +3408,7 @@ export default function App() {
         } else {
           map.set(key, {
             name: c.name,
+            normName: key,
             profilePath: c.profilePath,
             kind: c.kind || 'cast',
             itemIds: new Set([w.id]),
@@ -3417,12 +3419,13 @@ export default function App() {
     return Array.from(map.values())
       .map((entry) => ({
         name: entry.name,
+        normName: entry.normName,
         profilePath: entry.profilePath,
         kind: entry.kind,
         count: entry.itemIds.size,
       }))
-      .sort((a, b) => (b.count !== a.count ? b.count - a.count : a.name.localeCompare(b.name)));
-  }, [items]);
+      .sort((a, b) => (b.count !== a.count ? b.count - a.count : a.normName < b.normName ? -1 : a.normName > b.normName ? 1 : 0));
+  }, [items, searchModalVisible, searchType]);
 
   const handleAutoAssignCredits = async () => {
     const targetId = formData.tmdb_id as number | null;
@@ -3492,7 +3495,8 @@ export default function App() {
   };
 
   const librarySagasIndex = useMemo(() => {
-    const map = new Map<string, { name: string; itemIds: Set<number> }>();
+    if (!sagaModalVisible && !(searchModalVisible && searchType === 'saga')) return [];
+    const map = new Map<string, { name: string; normName: string; itemIds: Set<number> }>();
     items.forEach((w) => {
       const clean = (w.saga || '').trim();
       if (!clean) return;
@@ -3502,15 +3506,16 @@ export default function App() {
       if (existing) {
         existing.itemIds.add(w.id);
       } else {
-        map.set(key, { name: clean, itemIds: new Set([w.id]) });
+        map.set(key, { name: clean, normName: key, itemIds: new Set([w.id]) });
       }
     });
     return Array.from(map.values())
-      .map((entry) => ({ name: entry.name, count: entry.itemIds.size }))
-      .sort((a, b) => (b.count !== a.count ? b.count - a.count : a.name.localeCompare(b.name)));
-  }, [items]);
+      .map((entry) => ({ name: entry.name, normName: entry.normName, count: entry.itemIds.size }))
+      .sort((a, b) => (b.count !== a.count ? b.count - a.count : a.normName < b.normName ? -1 : a.normName > b.normName ? 1 : 0));
+  }, [items, sagaModalVisible, searchModalVisible, searchType]);
 
   const listCountsMap = useMemo(() => {
+    if (!listPickerModalVisible) return new Map<string, number>();
     const map = new Map<string, number>();
     items.forEach((w) => {
       if (Array.isArray(w.lists)) {
@@ -3521,7 +3526,7 @@ export default function App() {
       }
     });
     return map;
-  }, [items]);
+  }, [items, listPickerModalVisible]);
 
   const handleRemoveSagaFromAll = async (sagaName: string) => {
     const normTarget = normalizePersonSearch(sagaName);
@@ -3935,7 +3940,7 @@ export default function App() {
     const newTabItems: WatchItem[] = [];
     let currentSectionKey = '';
     let currentRankCounter = 0;
-    const upsertPayload: WatchItem[] = [];
+    const rankUpdates: any[] = [];
 
     data.forEach((item) => {
       if (item.type === 'header') {
@@ -3965,7 +3970,7 @@ export default function App() {
 
         newTabItems.push(w);
         if (needsUpdate) {
-          upsertPayload.push(w);
+          rankUpdates.push(updatePayload);
         }
         currentRankCounter++;
       }
@@ -3977,10 +3982,9 @@ export default function App() {
 
     isDragUpdate.current = true;
     setItems([...otherItems, ...newTabItems, ...hiddenItems]);
-    if (upsertPayload.length > 0) {
+    if (rankUpdates.length > 0) {
       supabase
-        .from('watches')
-        .upsert(upsertPayload)
+        .rpc('batch_update_watch_order', { p_updates: rankUpdates })
         .then(({ error }) => {
           if (error) console.error('Error al guardar reordenación:', error.message);
         });
@@ -4454,8 +4458,12 @@ export default function App() {
         payload.play_priority_rank = formData.play_priority_rank ?? 0;
       }
 
+      let shiftRankingField: 'tier_rank' | 'play_priority_rank' | null = null;
+      const shiftedIds = new Set<number>();
+
       if (!editingId || insertMode !== 'keep') {
         const rankingField = status === 'visto' ? 'tier_rank' : 'play_priority_rank';
+        shiftRankingField = rankingField;
         const sectionValue = status === 'visto' ? tier : prio;
 
         if (insertMode !== 'end') {
@@ -4474,18 +4482,12 @@ export default function App() {
 
           if (toShift.length > 0) {
             const shiftUpdates = toShift.map((w) => ({
-              ...w,
+              id: w.id,
               [rankingField]: ((w as any)[rankingField] || 0) + 1,
             }));
-            const { error: shiftError } = await supabase.from('watches').upsert(shiftUpdates);
+            const { error: shiftError } = await supabase.rpc('batch_update_watch_order', { p_updates: shiftUpdates });
             if (shiftError) throw new Error('No se pudo reordenar: ' + shiftError.message);
-
-            setItems((prev) =>
-              prev.map((w) => {
-                const shifted = toShift.find((sw) => sw.id === w.id);
-                return shifted ? { ...w, [rankingField]: ((w as any)[rankingField] || 0) + 1 } : w;
-              })
-            );
+            toShift.forEach((w) => shiftedIds.add(w.id));
           }
           payload[rankingField] = targetRank;
         } else {
@@ -4505,13 +4507,18 @@ export default function App() {
       const releaseDateChangedOrRemoved = Boolean(editingId && (oldReleaseDate !== payload.release_date || status !== 'pendiente'));
 
       let savedId = editingId;
+      let savedRow: WatchItem | null = null;
       if (!editingId) {
-        const { data: insertedData, error: insertError } = await supabase.from('watches').insert([payload]).select();
+        const { data: insertedData, error: insertError } = await supabase.from('watches').insert([payload]).select().single();
         if (insertError) return showAppDialog('Error', insertError.message, undefined, { tone: 'danger' });
-        if (insertedData && insertedData[0]) savedId = insertedData[0].id;
+        if (insertedData) {
+          savedRow = insertedData as WatchItem;
+          savedId = savedRow.id;
+        }
       } else {
-        const { error: updateError } = await supabase.from('watches').update(payload).eq('id', editingId);
+        const { data: updatedData, error: updateError } = await supabase.from('watches').update(payload).eq('id', editingId).select().single();
         if (updateError) return showAppDialog('Error', updateError.message, undefined, { tone: 'danger' });
+        if (updatedData) savedRow = updatedData as WatchItem;
 
         if (releaseDateChangedOrRemoved) {
           setNotifications((prev) => {
@@ -4549,7 +4556,23 @@ export default function App() {
 
       newlyAddedViewingYears.current.clear();
       setModalVisible(false);
-      fetchItems();
+      if (savedRow) {
+        setItems((prev) => {
+          const next = prev.map((w) => {
+            if (editingId && w.id === editingId) return savedRow!;
+            if (shiftRankingField && shiftedIds.has(w.id)) {
+              return { ...w, [shiftRankingField]: ((w as any)[shiftRankingField] || 0) + 1 };
+            }
+            return w;
+          });
+          return editingId ? next : [savedRow!, ...next];
+        });
+        if (savedRow.status === 'pendiente' && savedRow.release_date) {
+          checkReleaseDates([savedRow]);
+        }
+      } else {
+        fetchItems();
+      }
     } catch (err: any) {
       showAppDialog('Error', err.message || 'Ha ocurrido un error inesperado al guardar.', undefined, { tone: 'danger' });
     } finally {
@@ -6156,7 +6179,9 @@ export default function App() {
                   if (itemIdToDelete !== null) {
                     const deletedId = itemIdToDelete;
                     const deletedObj = items.find((w) => w.id === deletedId);
-                    await supabase.from('watches').delete().eq('id', deletedId);
+                    setDeleteConfirmVisible(false);
+                    setItemIdToDelete(null);
+                    setItems((prev) => prev.filter((w) => w.id !== deletedId));
                     setYearOrders((prev) => {
                       const updated = { ...prev };
                       let changed = false;
@@ -6185,9 +6210,11 @@ export default function App() {
                         })
                         .catch(() => {});
                     }
-                    setDeleteConfirmVisible(false);
-                    setItemIdToDelete(null);
-                    fetchItems();
+                    const { error: deleteError } = await supabase.from('watches').delete().eq('id', deletedId);
+                    if (deleteError) {
+                      showAppDialog('Error', 'No se pudo eliminar: ' + deleteError.message, undefined, { tone: 'danger' });
+                      fetchItems();
+                    }
                   }
                 }}
               >
@@ -8321,7 +8348,7 @@ export default function App() {
                 const cleanInput = sagaModalSearch.trim();
                 if (!cleanInput) return;
                 const normInput = normalizePersonSearch(cleanInput);
-                const exact = librarySagasIndex.find((s) => normalizePersonSearch(s.name) === normInput);
+                const exact = librarySagasIndex.find((s) => s.normName === normInput);
                 updateField('saga', exact ? exact.name : cleanInput);
                 setSagaModalVisible(false);
               }}
@@ -8333,9 +8360,9 @@ export default function App() {
               const cleanQ = sagaModalSearch.trim();
               const normQ = normalizePersonSearch(cleanQ);
               const filteredSagas = normQ
-                ? librarySagasIndex.filter((s) => normalizePersonSearch(s.name).includes(normQ))
+                ? librarySagasIndex.filter((s) => s.normName.includes(normQ))
                 : librarySagasIndex;
-              const hasExactMatch = !!normQ && librarySagasIndex.some((s) => normalizePersonSearch(s.name) === normQ);
+              const hasExactMatch = !!normQ && librarySagasIndex.some((s) => s.normName === normQ);
               const showTmdbHint =
                 !!tmdbSuggestedSaga &&
                 normalizePersonSearch(tmdbSuggestedSaga) !== normalizePersonSearch(formData.saga || '') &&
@@ -8481,7 +8508,7 @@ export default function App() {
               const cntA = listCountsMap.get(a) || 0;
               const cntB = listCountsMap.get(b) || 0;
               if (cntA !== cntB) return cntB - cntA;
-              return a.localeCompare(b);
+              return a < b ? -1 : a > b ? 1 : 0;
             });
             const filteredLists = normQ
               ? sortedOptions.filter((l) => normalizePersonSearch(l).includes(normQ))
@@ -8744,7 +8771,7 @@ export default function App() {
                       {(() => {
                         const normQ = normalizePersonSearch(searchQuery);
                         const matches = (normQ
-                          ? libraryPeopleIndex.filter((p) => normalizePersonSearch(p.name).includes(normQ))
+                          ? libraryPeopleIndex.filter((p) => p.normName.includes(normQ))
                           : libraryPeopleIndex
                         ).slice(0, 20);
                         if (matches.length === 0) {
@@ -8813,7 +8840,7 @@ export default function App() {
                       {(() => {
                         const normQ = normalizePersonSearch(searchQuery);
                         const matches = (normQ
-                          ? librarySagasIndex.filter((s) => normalizePersonSearch(s.name).includes(normQ))
+                          ? librarySagasIndex.filter((s) => s.normName.includes(normQ))
                           : librarySagasIndex
                         ).slice(0, 30);
                         if (matches.length === 0) {
@@ -9004,7 +9031,7 @@ export default function App() {
             </View>
             <ScrollView style={{ maxHeight: 300, marginBottom: 15 }}>
               <Text style={{ color: THEME.colors.text, fontSize: 12, lineHeight: 19, fontFamily: THEME.fonts.body }}>
-                • v1.0.2: Nuevo menú compacto con buscador para las Listas en la pantalla de creación y edición para que no ocupe toda la pantalla.{'\n\n'}
+                • v1.0.2: Nuevo menú compacto con buscador para las Listas en creación/edición y corrección de bloqueos para que mover, editar, crear y borrar sea instantáneo.{'\n\n'}
                 • v1.0.1: Eliminada la categoría "Viendo" en Películas pendientes (se mantiene en Series) y mejoras de rendimiento al navegar por listas largas.{'\n\n'}
                 • Lanzamiento inicial de WatchTracker para Películas y Series.{'\n\n'}
                 • 4 pestañas principales: Pelis (Tier List), Pend. Pelis, Series (Tier List) y Pend. Series.{'\n\n'}
