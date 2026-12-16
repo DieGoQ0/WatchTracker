@@ -1319,6 +1319,8 @@ export default function App() {
   const [sagaModalVisible, setSagaModalVisible] = useState(false);
   const [sagaModalSearch, setSagaModalSearch] = useState('');
   const [tmdbSuggestedSaga, setTmdbSuggestedSaga] = useState<string | null>(null);
+  const [listPickerModalVisible, setListPickerModalVisible] = useState(false);
+  const [listPickerSearch, setListPickerSearch] = useState('');
 
   const [appDialog, setAppDialog] = useState<AppDialogState>({
     visible: false,
@@ -3508,6 +3510,19 @@ export default function App() {
       .sort((a, b) => (b.count !== a.count ? b.count - a.count : a.name.localeCompare(b.name)));
   }, [items]);
 
+  const listCountsMap = useMemo(() => {
+    const map = new Map<string, number>();
+    items.forEach((w) => {
+      if (Array.isArray(w.lists)) {
+        w.lists.forEach((l) => {
+          const clean = (l || '').trim();
+          if (clean) map.set(clean, (map.get(clean) || 0) + 1);
+        });
+      }
+    });
+    return map;
+  }, [items]);
+
   const handleRemoveSagaFromAll = async (sagaName: string) => {
     const normTarget = normalizePersonSearch(sagaName);
     const affectedIds = items
@@ -3526,6 +3541,7 @@ export default function App() {
 
   const handleFilterBySaga = (sagaName: string) => {
     setSagaModalVisible(false);
+    setListPickerModalVisible(false);
     setModalVisible(false);
     setActiveFilter({ type: 'saga', value: sagaName });
     if (currentTab === 'stats') {
@@ -4686,6 +4702,7 @@ export default function App() {
       if (episodeModalVisible) { setEpisodeModalVisible(false); return true; }
       if (repartoModalVisible) { setRepartoModalVisible(false); return true; }
       if (sagaModalVisible) { setSagaModalVisible(false); return true; }
+      if (listPickerModalVisible) { setListPickerModalVisible(false); return true; }
       if (viewDatePickerVisible) { setViewDatePickerVisible(false); return true; }
       if (previewVisible) { setPreviewVisible(false); return true; }
       if (conflictModalVisible) { setConflictModalVisible(false); return true; }
@@ -4715,7 +4732,7 @@ export default function App() {
     notificationsModalVisible, settingsModalVisible, previewVisible, conflictModalVisible, deleteConfirmVisible,
     rouletteVisible, rouletteSettingsOpen, winnerModalVisible, positionSelectorVisible, listsModalVisible,
     searchModalVisible, sortModalVisible, categoryOrderModalVisible, modalVisible, activeFilter, searchQuery,
-    currentTab, changePassModalVisible, changelogModalVisible, datePickerVisible, viewDatePickerVisible, episodeModalVisible, repartoModalVisible, sagaModalVisible, appDialog.visible,
+    currentTab, changePassModalVisible, changelogModalVisible, datePickerVisible, viewDatePickerVisible, episodeModalVisible, repartoModalVisible, sagaModalVisible, listPickerModalVisible, appDialog.visible,
   ]);
 
   const renderSummaryAndReviewFields = () => (
@@ -5203,6 +5220,88 @@ export default function App() {
           }}
         >
           <Ionicons name="close" size={16} color={THEME.colors.danger} />
+        </TouchableOpacity>
+      </View>
+    );
+  };
+
+  const renderListsSection = () => {
+    const selectedLists = formData.lists ? formData.lists.split(', ').filter(Boolean) : [];
+    if (selectedLists.length === 0) {
+      return (
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4, marginBottom: 14 }}>
+          <TouchableOpacity
+            onPress={() => {
+              setListPickerSearch('');
+              setListPickerModalVisible(true);
+            }}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: THEME.colors.cardDark,
+              borderWidth: 1,
+              borderColor: THEME.colors.border,
+              borderRadius: 12,
+              paddingHorizontal: 12,
+              paddingVertical: 8,
+              gap: 6,
+            }}
+          >
+            <Ionicons name="albums-outline" size={16} color={THEME.colors.accent} />
+            <Text style={{ color: THEME.colors.accent, fontSize: 12, fontWeight: 'bold' }}>+ Añadir a lista</Text>
+            <Ionicons name="chevron-forward" size={14} color={THEME.colors.textMuted} />
+          </TouchableOpacity>
+        </View>
+      );
+    }
+
+    return (
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginTop: 4, marginBottom: 14 }}>
+        {selectedLists.map((l: string) => (
+          <View
+            key={l}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: THEME.colors.cardDark,
+              borderWidth: 1,
+              borderColor: THEME.colors.accent,
+              borderRadius: 10,
+              paddingLeft: 10,
+              paddingRight: 6,
+              paddingVertical: 6,
+              gap: 6,
+            }}
+          >
+            <Ionicons name="albums-outline" size={13} color={THEME.colors.accent} />
+            <Text style={{ color: THEME.colors.text, fontSize: 12, fontWeight: 'bold' }} numberOfLines={1}>
+              {l}
+            </Text>
+            <TouchableOpacity onPress={() => toggleSelection('lists', l)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
+              <Ionicons name="close-circle" size={15} color={THEME.colors.textMuted} />
+            </TouchableOpacity>
+          </View>
+        ))}
+        <TouchableOpacity
+          onPress={() => {
+            setListPickerSearch('');
+            setListPickerModalVisible(true);
+          }}
+          activeOpacity={0.75}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: THEME.colors.cardDark,
+            borderWidth: 1,
+            borderColor: THEME.colors.border,
+            borderRadius: 10,
+            paddingHorizontal: 10,
+            paddingVertical: 6,
+            gap: 4,
+          }}
+        >
+          <Ionicons name="add" size={14} color={THEME.colors.accent} />
+          <Text style={{ color: THEME.colors.accent, fontSize: 11.5, fontWeight: 'bold' }}>Listas</Text>
         </TouchableOpacity>
       </View>
     );
@@ -7059,25 +7158,7 @@ export default function App() {
                 loadingAuto={fetchingGenres}
               />
 
-              <MultiSelect
-                label="Listas"
-                options={listOptions}
-                selectedValues={formData.lists ? formData.lists.split(', ').filter(Boolean) : []}
-                onToggle={(val: string) => toggleSelection('lists', val)}
-                onAddOption={(val: string) => addNewOption('lists', val)}
-                onRemoveOption={(val: string) => removeOption('lists', val)}
-                onConfirmRemove={(opt: string, doRemove: () => void) =>
-                  showAppDialog(
-                    'Eliminar opción',
-                    `¿Borrar "${opt}" de la lista y de TODOS los títulos?`,
-                    [
-                      { text: 'Cancelar', style: 'cancel' },
-                      { text: 'Borrar', style: 'destructive', onPress: doRemove },
-                    ],
-                    { tone: 'danger' }
-                  )
-                }
-              />
+              {renderListsSection()}
 
               {formData.status !== 'pendiente' && renderSummaryAndReviewFields()}
               {renderCreditsSection()}
@@ -8386,6 +8467,160 @@ export default function App() {
         </View>
       </Modal>
 
+      {/* 📂 MODAL SELECTOR DE LISTAS */}
+      <Modal visible={listPickerModalVisible} transparent animationType="slide" onRequestClose={() => setListPickerModalVisible(false)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(20, 6, 12, 0.96)', paddingTop: 50 }}>
+          {(() => {
+            const selectedLists = formData.lists ? formData.lists.split(', ').filter(Boolean) : [];
+            const cleanQ = listPickerSearch.trim();
+            const normQ = normalizePersonSearch(cleanQ);
+            const sortedOptions = [...listOptions].sort((a, b) => {
+              const selA = selectedLists.includes(a) ? 1 : 0;
+              const selB = selectedLists.includes(b) ? 1 : 0;
+              if (selA !== selB) return selB - selA;
+              const cntA = listCountsMap.get(a) || 0;
+              const cntB = listCountsMap.get(b) || 0;
+              if (cntA !== cntB) return cntB - cntA;
+              return a.localeCompare(b);
+            });
+            const filteredLists = normQ
+              ? sortedOptions.filter((l) => normalizePersonSearch(l).includes(normQ))
+              : sortedOptions;
+            const exactMatch = normQ ? listOptions.find((l) => normalizePersonSearch(l) === normQ) : undefined;
+
+            return (
+              <>
+                <View style={{ paddingHorizontal: 20, paddingBottom: 14, borderBottomWidth: 1, borderColor: THEME.colors.border }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <View style={{ flex: 1, marginRight: 10 }}>
+                      <Text style={{ color: THEME.colors.text, fontSize: 15, fontFamily: THEME.fonts.retro, fontWeight: 'normal' }}>
+                        SELECCIONAR LISTAS
+                      </Text>
+                      <Text style={{ color: THEME.colors.accent, fontSize: 11, fontWeight: 'bold', marginTop: 4 }}>
+                        {listOptions.length} {listOptions.length === 1 ? 'lista' : 'listas'} · {selectedLists.length} seleccionada(s)
+                      </Text>
+                    </View>
+                    <TouchableOpacity onPress={() => setListPickerModalVisible(false)} style={{ padding: 6, backgroundColor: THEME.colors.card, borderRadius: 20 }}>
+                      <Ionicons name="close" size={24} color={THEME.colors.text} />
+                    </TouchableOpacity>
+                  </View>
+
+                  <TextInput
+                    style={[styles.input, { marginTop: 10, marginBottom: 0, paddingVertical: 8, fontSize: 13 }]}
+                    placeholder="Buscar o crear lista..."
+                    placeholderTextColor={THEME.colors.placeholder}
+                    value={listPickerSearch}
+                    onChangeText={setListPickerSearch}
+                    onSubmitEditing={() => {
+                      if (!cleanQ) return;
+                      if (exactMatch) toggleSelection('lists', exactMatch);
+                      else addNewOption('lists', cleanQ);
+                      setListPickerSearch('');
+                    }}
+                  />
+                </View>
+
+                <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 14, paddingBottom: 20 }} keyboardShouldPersistTaps="handled">
+                  {!!cleanQ && !exactMatch && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        addNewOption('lists', cleanQ);
+                        setListPickerSearch('');
+                      }}
+                      activeOpacity={0.8}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        backgroundColor: THEME.colors.accent,
+                        borderRadius: 12,
+                        paddingHorizontal: 14,
+                        paddingVertical: 11,
+                        marginBottom: 12,
+                        gap: 6,
+                      }}
+                    >
+                      <Ionicons name="add-circle-outline" size={18} color={THEME.colors.input} />
+                      <Text style={{ color: THEME.colors.input, fontSize: 13, fontWeight: 'bold' }} numberOfLines={1}>
+                        Crear y añadir "{cleanQ}"
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+
+                  {filteredLists.length === 0 ? (
+                    <Text style={{ color: THEME.colors.placeholder, fontSize: 12, textAlign: 'center', paddingVertical: 24 }}>
+                      {listOptions.length === 0
+                        ? 'Aún no has creado ninguna lista. Escribe un nombre arriba para añadir la primera.'
+                        : 'No hay listas que coincidan con tu búsqueda.'}
+                    </Text>
+                  ) : (
+                    filteredLists.map((name) => {
+                      const isSelected = selectedLists.includes(name);
+                      const count = listCountsMap.get(name) || 0;
+                      const confirmDeleteList = () =>
+                        showAppDialog(
+                          'Eliminar lista',
+                          `¿Borrar "${name}" de tus listas y de TODOS los títulos?`,
+                          [
+                            { text: 'Cancelar', style: 'cancel' },
+                            { text: 'Borrar', style: 'destructive', onPress: () => removeOption('lists', name) },
+                          ],
+                          { tone: 'danger' }
+                        );
+
+                      return (
+                        <TouchableOpacity
+                          key={name}
+                          onPress={() => toggleSelection('lists', name)}
+                          onLongPress={confirmDeleteList}
+                          activeOpacity={0.75}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            backgroundColor: isSelected ? THEME.colors.accentSoft : THEME.colors.card,
+                            borderRadius: 12,
+                            paddingHorizontal: 12,
+                            paddingVertical: 11,
+                            marginBottom: 8,
+                            borderWidth: 1,
+                            borderColor: isSelected ? THEME.colors.accent : THEME.colors.border,
+                            gap: 10,
+                          }}
+                        >
+                          <Ionicons
+                            name={isSelected ? 'checkbox' : 'square-outline'}
+                            size={19}
+                            color={isSelected ? THEME.colors.accent : THEME.colors.textMuted}
+                          />
+                          <Text style={{ color: isSelected ? THEME.colors.accent : THEME.colors.text, fontSize: 13.5, fontWeight: '600', flex: 1 }} numberOfLines={1}>
+                            {name}
+                          </Text>
+                          <View style={{ backgroundColor: THEME.colors.cardDark, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, borderWidth: 1, borderColor: THEME.colors.border }}>
+                            <Text style={{ color: THEME.colors.textMuted, fontSize: 11, fontWeight: 'bold' }}>{count}</Text>
+                          </View>
+                          <TouchableOpacity onPress={confirmDeleteList} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={{ padding: 2 }}>
+                            <Ionicons name="trash-outline" size={16} color={THEME.colors.danger} />
+                          </TouchableOpacity>
+                        </TouchableOpacity>
+                      );
+                    })
+                  )}
+                </ScrollView>
+
+                <View style={{ paddingHorizontal: 20, paddingVertical: 14, borderTopWidth: 1, borderColor: THEME.colors.border }}>
+                  <TouchableOpacity
+                    style={{ backgroundColor: THEME.colors.accent, paddingVertical: 12, borderRadius: 14, alignItems: 'center' }}
+                    onPress={() => setListPickerModalVisible(false)}
+                  >
+                    <Text style={{ color: THEME.colors.input, fontFamily: THEME.fonts.retro, fontWeight: 'normal', fontSize: 11 }}>LISTO</Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            );
+          })()}
+        </View>
+      </Modal>
+
       {/* 🔍 MODAL BÚSQUEDA */}
       <Modal visible={searchModalVisible} transparent animationType="fade" onRequestClose={() => setSearchModalVisible(false)}>
         <View style={styles.searchModalOverlay}>
@@ -8761,7 +8996,7 @@ export default function App() {
           <View style={{ width: width * 0.88, backgroundColor: THEME.colors.card, borderRadius: 20, padding: 22, borderWidth: 2, borderColor: THEME.colors.accent }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15, borderBottomWidth: 1, borderBottomColor: THEME.colors.border, paddingBottom: 10 }}>
               <Text style={{ fontSize: 13, color: THEME.colors.accent, fontFamily: THEME.fonts.retro, fontWeight: 'normal' }}>
-                📋 CHANGELOG v1.0.1
+                📋 CHANGELOG v1.0.2
               </Text>
               <TouchableOpacity onPress={() => setChangelogModalVisible(false)} style={{ padding: 4 }}>
                 <Ionicons name="close-circle" size={22} color={THEME.colors.textMuted} />
@@ -8769,6 +9004,7 @@ export default function App() {
             </View>
             <ScrollView style={{ maxHeight: 300, marginBottom: 15 }}>
               <Text style={{ color: THEME.colors.text, fontSize: 12, lineHeight: 19, fontFamily: THEME.fonts.body }}>
+                • v1.0.2: Nuevo menú compacto con buscador para las Listas en la pantalla de creación y edición para que no ocupe toda la pantalla.{'\n\n'}
                 • v1.0.1: Eliminada la categoría "Viendo" en Películas pendientes (se mantiene en Series) y mejoras de rendimiento al navegar por listas largas.{'\n\n'}
                 • Lanzamiento inicial de WatchTracker para Películas y Series.{'\n\n'}
                 • 4 pestañas principales: Pelis (Tier List), Pend. Pelis, Series (Tier List) y Pend. Series.{'\n\n'}
@@ -9054,7 +9290,7 @@ export default function App() {
               </Text>
 
               <View style={{ alignItems: 'center', backgroundColor: THEME.colors.cardDark, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: THEME.colors.border, gap: 10 }}>
-                <Text style={{ fontSize: 11, color: THEME.colors.textMuted, fontFamily: THEME.fonts.retro, fontWeight: 'normal' }}>v1.0.1</Text>
+                <Text style={{ fontSize: 11, color: THEME.colors.textMuted, fontFamily: THEME.fonts.retro, fontWeight: 'normal' }}>v1.0.2</Text>
                 <TouchableOpacity onPress={() => setChangelogModalVisible(true)} style={{ backgroundColor: THEME.colors.accentSoft, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: THEME.colors.accent }}>
                   <Text style={{ fontSize: 9, color: THEME.colors.accent, fontFamily: THEME.fonts.retro, fontWeight: 'normal' }}>📋 CHANGELOG</Text>
                 </TouchableOpacity>
