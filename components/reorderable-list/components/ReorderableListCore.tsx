@@ -875,7 +875,7 @@ const ReorderableListCore = <T,>(
     },
   );
 
-  useFrameCallback(frameInfo => {
+  const autoscrollFrameCallback = useFrameCallback(frameInfo => {
     if (state.value !== ReorderableListState.AUTOSCROLL) {
       return;
     }
@@ -933,7 +933,23 @@ const ReorderableListCore = <T,>(
       dragScrollTranslationXY.value +
       scrollViewDragScrollTranslationXY.value;
     setCurrentIndex();
-  });
+  }, false);
+
+  const setAutoscrollFrameActive = useCallback(
+    (active: boolean) => {
+      autoscrollFrameCallback.setActive(active);
+    },
+    [autoscrollFrameCallback],
+  );
+
+  useAnimatedReaction(
+    () => state.value === ReorderableListState.AUTOSCROLL,
+    (isAutoscrolling, prevIsAutoscrolling) => {
+      if (isAutoscrolling !== prevIsAutoscrolling) {
+        runOnJS(setAutoscrollFrameActive)(isAutoscrolling);
+      }
+    },
+  );
 
   // flatlist scroll handler
   const handleScroll = useAnimatedScrollHandler(e => {

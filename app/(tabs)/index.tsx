@@ -43,6 +43,7 @@ import {
 
 import { PressStart2P_400Regular, useFonts } from '@expo-google-fonts/press-start-2p';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Image as ExpoImage } from 'expo-image';
 import * as MediaLibrary from 'expo-media-library';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Updates from 'expo-updates';
@@ -52,6 +53,10 @@ SplashScreen.preventAutoHideAsync();
 
 const { width } = Dimensions.get('window');
 const ITEM_HEIGHT = 110;
+const getListThumbnailUrl = (url?: string | null): string => {
+  if (!url) return '';
+  return url.replace('/t/p/w500/', '/t/p/w154/');
+};
 
 // 🎨 TEMA SALA CLÁSICA (BURDEOS TERCIOPELO & DORADO PROYECTOR)
 const THEME = {
@@ -821,19 +826,21 @@ const WatchListItem = React.memo(
 
     if (item.type === 'footer_btn') {
       return (
-        <TouchableOpacity
-          style={{ width: width - 40, alignSelf: 'center', padding: 10, marginVertical: 5, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 12, alignItems: 'center' }}
-          onPress={() => toggleExpandedList(item.sectionKey!)}
-        >
-          <Text style={{ color: THEME.colors.textMuted, fontSize: 12, fontWeight: 'bold' }}>
-            {item.isExpanded ? '▲ Mostrar menos' : `▼ Mostrar más (${item.remainingCount})`}
-          </Text>
-        </TouchableOpacity>
+        <View style={{ width, height: 45, justifyContent: 'center' }}>
+          <TouchableOpacity
+            style={{ width: width - 40, alignSelf: 'center', paddingVertical: 8, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 12, alignItems: 'center' }}
+            onPress={() => toggleExpandedList(item.sectionKey!)}
+          >
+            <Text style={{ color: THEME.colors.textMuted, fontSize: 12, fontWeight: 'bold' }}>
+              {item.isExpanded ? '▲ Mostrar menos' : `▼ Mostrar más (${item.remainingCount})`}
+            </Text>
+          </TouchableOpacity>
+        </View>
       );
     }
 
     const media = item.data!;
-    const expandedViewings = useMemo(() => expandViewingsForLogic(media.viewings), [media.viewings]);
+    const expandedViewings = expandViewingsForLogic(media.viewings);
     const viewingCount = Array.isArray(media.viewings) ? media.viewings.length : 0;
 
     let displayYear: string | number | null = null;
@@ -847,14 +854,13 @@ const WatchListItem = React.memo(
 
     const borderColor = isWatchedTab(currentTab) ? getTierColor(media.tier || 'Sin Tier') : THEME.colors.none;
 
-    const cleanComment = useMemo(() => {
-      if (!media.comment) return '';
-      return media.comment
-        .split('\n')
-        .map((line) => line.trim())
-        .filter((line) => line.length > 0)
-        .join('\n');
-    }, [media.comment]);
+    const cleanComment = media.comment
+      ? media.comment
+          .split('\n')
+          .map((line) => line.trim())
+          .filter((line) => line.length > 0)
+          .join('\n')
+      : '';
 
     const isDescEnabled = (isPendingTab(currentTab) && showDescPendiente) || (isWatchedTab(currentTab) && showDescTier);
     const showDescription = isDescEnabled && cleanComment.length > 0;
@@ -870,11 +876,6 @@ const WatchListItem = React.memo(
               borderWidth: 4,
               height: cardHeight - 12,
               justifyContent: 'center',
-              shadowColor: borderColor,
-              shadowOffset: { width: 0, height: 0 },
-              shadowOpacity: 0.4,
-              shadowRadius: 6,
-              elevation: 5,
             },
           ]}
         >
@@ -899,7 +900,14 @@ const WatchListItem = React.memo(
             )}
 
             {media.cover_url ? (
-              <Image source={{ uri: media.cover_url }} style={styles.coverImage} />
+              <ExpoImage
+                source={{ uri: getListThumbnailUrl(media.cover_url) }}
+                style={styles.coverImage}
+                contentFit="cover"
+                cachePolicy="memory-disk"
+                recyclingKey={String(media.id)}
+                transition={0}
+              />
             ) : (
               <View style={styles.placeholderImage}>
                 <Text style={{ fontSize: 10, color: THEME.colors.textMuted }}>FOTO</Text>
@@ -5614,9 +5622,10 @@ export default function App() {
           autoscrollSpeedScale={2.2}
           autoscrollThreshold={0.18}
           autoscrollActivationDelta={15}
-          initialNumToRender={12}
-          maxToRenderPerBatch={16}
-          windowSize={11}
+          initialNumToRender={10}
+          maxToRenderPerBatch={8}
+          updateCellsBatchingPeriod={40}
+          windowSize={5}
         />
       )}
 
@@ -9019,7 +9028,7 @@ export default function App() {
           <View style={{ width: width * 0.88, backgroundColor: THEME.colors.card, borderRadius: 20, padding: 22, borderWidth: 2, borderColor: THEME.colors.accent }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15, borderBottomWidth: 1, borderBottomColor: THEME.colors.border, paddingBottom: 10 }}>
               <Text style={{ fontSize: 13, color: THEME.colors.accent, fontFamily: THEME.fonts.retro, fontWeight: 'normal' }}>
-                📋 CHANGELOG v1.0.3
+                📋 CHANGELOG v1.0.4
               </Text>
               <TouchableOpacity onPress={() => setChangelogModalVisible(false)} style={{ padding: 4 }}>
                 <Ionicons name="close-circle" size={22} color={THEME.colors.textMuted} />
@@ -9027,6 +9036,7 @@ export default function App() {
             </View>
             <ScrollView style={{ maxHeight: 300, marginBottom: 15 }}>
               <Text style={{ color: THEME.colors.text, fontSize: 12, lineHeight: 19, fontFamily: THEME.fonts.body }}>
+                • v1.0.4: Optimización profunda de scroll en listas largas (miniaturas ligeras en caché con expo-image, menor consumo de memoria/GPU y autoscroll en reposo sin consumo en segundo plano).{'\n\n'}
                 • v1.0.3: Autoscroll fluido a 60/120 FPS con velocidad progresiva al arrastrar películas o series hacia los bordes de la pantalla.{'\n\n'}
                 • v1.0.2: Nuevo menú compacto con buscador para las Listas en creación/edición y corrección de bloqueos para que mover, editar, crear y borrar sea instantáneo.{'\n\n'}
                 • v1.0.1: Eliminada la categoría "Viendo" en Películas pendientes (se mantiene en Series) y mejoras de rendimiento al navegar por listas largas.{'\n\n'}
@@ -9314,7 +9324,7 @@ export default function App() {
               </Text>
 
               <View style={{ alignItems: 'center', backgroundColor: THEME.colors.cardDark, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: THEME.colors.border, gap: 10 }}>
-                <Text style={{ fontSize: 11, color: THEME.colors.textMuted, fontFamily: THEME.fonts.retro, fontWeight: 'normal' }}>v1.0.3</Text>
+                <Text style={{ fontSize: 11, color: THEME.colors.textMuted, fontFamily: THEME.fonts.retro, fontWeight: 'normal' }}>v1.0.4</Text>
                 <TouchableOpacity onPress={() => setChangelogModalVisible(true)} style={{ backgroundColor: THEME.colors.accentSoft, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: THEME.colors.accent }}>
                   <Text style={{ fontSize: 9, color: THEME.colors.accent, fontFamily: THEME.fonts.retro, fontWeight: 'normal' }}>📋 CHANGELOG</Text>
                 </TouchableOpacity>
