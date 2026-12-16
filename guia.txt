@@ -1,0 +1,54 @@
+========================================================================
+             GUÍA DE USO Y DESPLIEGUE - WATCHTRACKER
+========================================================================
+
+Esta guía contiene los pasos detallados para probar tu app localmente, compilar tu APK para Android y mantener tu repositorio en GitHub.
+
+------------------------------------------------------------------------
+1. CÓMO PROBAR LA APP EN EXPO GO
+------------------------------------------------------------------------
+1. Instala la app "Expo Go" en tu móvil (Google Play Store / Apple App Store).
+2. Asegúrate de que tu PC y tu móvil estén en la misma red Wi-Fi.
+3. En la terminal, dentro de la carpeta WatchTracker, ejecuta:
+   ```bash
+   npm run start
+   ```
+4. Escanea el código QR con la cámara (iOS) o desde Expo Go (Android).
+
+------------------------------------------------------------------------
+2. CÓMO CONSEGUIR EL ARCHIVO APK (INSTALADOR PARA ANDROID)
+------------------------------------------------------------------------
+1. Instala EAS CLI (solo la primera vez):
+   ```bash
+   npm install -g eas-cli
+   ```
+2. Inicia sesión en Expo:
+   ```bash
+   eas login
+   ```
+3. Compila el APK con el perfil `preview`:
+   ```bash
+   eas build -p android --profile preview
+   ```
+4. Cuando termine, descarga e instala el APK desde el enlace o QR generado.
+
+------------------------------------------------------------------------
+3. CÓMO SUBIR WATCHTRACKER A GITHUB
+------------------------------------------------------------------------
+1. Crea un repositorio vacío en github.com llamado `WatchTracker`.
+2. Dentro de la carpeta WatchTracker, ejecuta:
+   ```bash
+   git init
+   git add .
+   git commit -m "Primer guardado de WatchTracker"
+   git branch -M main
+   git remote add origin https://github.com/TU_USUARIO/WatchTracker.git
+   git push -u origin main
+   ```
+
+Para actualizaciones futuras:
+```bash
+git add .
+git commit -m "descripcion de los cambios"
+git push
+```
