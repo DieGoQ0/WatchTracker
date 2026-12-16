@@ -21,7 +21,7 @@ import {
   View,
 } from 'react-native';
 import { BarChart } from 'react-native-gifted-charts';
-import ReorderableList, { useReorderableDrag } from 'react-native-reorderable-list';
+import ReorderableList, { useReorderableDrag } from '../../components/reorderable-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../../supabase';
 import {
@@ -5609,18 +5609,14 @@ export default function App() {
             const h = e.nativeEvent.layout.height;
             if (h > 0) listLayoutHeightRef.current = h;
           }}
-          onScroll={(e) => {
-            const h = e.nativeEvent.layoutMeasurement.height;
-            if (h > 0) listLayoutHeightRef.current = h;
-          }}
           onViewableItemsChanged={onViewableItemsChanged}
           viewabilityConfig={viewabilityConfig.current}
-          autoscrollSpeedScale={2.5}
-          autoscrollThreshold={0.2}
-          autoscrollDelay={30}
-          initialNumToRender={8}
-          maxToRenderPerBatch={10}
-          windowSize={5}
+          autoscrollSpeedScale={2.2}
+          autoscrollThreshold={0.18}
+          autoscrollActivationDelta={15}
+          initialNumToRender={12}
+          maxToRenderPerBatch={16}
+          windowSize={11}
         />
       )}
 
@@ -9023,7 +9019,7 @@ export default function App() {
           <View style={{ width: width * 0.88, backgroundColor: THEME.colors.card, borderRadius: 20, padding: 22, borderWidth: 2, borderColor: THEME.colors.accent }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15, borderBottomWidth: 1, borderBottomColor: THEME.colors.border, paddingBottom: 10 }}>
               <Text style={{ fontSize: 13, color: THEME.colors.accent, fontFamily: THEME.fonts.retro, fontWeight: 'normal' }}>
-                📋 CHANGELOG v1.0.2
+                📋 CHANGELOG v1.0.3
               </Text>
               <TouchableOpacity onPress={() => setChangelogModalVisible(false)} style={{ padding: 4 }}>
                 <Ionicons name="close-circle" size={22} color={THEME.colors.textMuted} />
@@ -9031,6 +9027,7 @@ export default function App() {
             </View>
             <ScrollView style={{ maxHeight: 300, marginBottom: 15 }}>
               <Text style={{ color: THEME.colors.text, fontSize: 12, lineHeight: 19, fontFamily: THEME.fonts.body }}>
+                • v1.0.3: Autoscroll fluido a 60/120 FPS con velocidad progresiva al arrastrar películas o series hacia los bordes de la pantalla.{'\n\n'}
                 • v1.0.2: Nuevo menú compacto con buscador para las Listas en creación/edición y corrección de bloqueos para que mover, editar, crear y borrar sea instantáneo.{'\n\n'}
                 • v1.0.1: Eliminada la categoría "Viendo" en Películas pendientes (se mantiene en Series) y mejoras de rendimiento al navegar por listas largas.{'\n\n'}
                 • Lanzamiento inicial de WatchTracker para Películas y Series.{'\n\n'}
@@ -9317,7 +9314,7 @@ export default function App() {
               </Text>
 
               <View style={{ alignItems: 'center', backgroundColor: THEME.colors.cardDark, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: THEME.colors.border, gap: 10 }}>
-                <Text style={{ fontSize: 11, color: THEME.colors.textMuted, fontFamily: THEME.fonts.retro, fontWeight: 'normal' }}>v1.0.2</Text>
+                <Text style={{ fontSize: 11, color: THEME.colors.textMuted, fontFamily: THEME.fonts.retro, fontWeight: 'normal' }}>v1.0.3</Text>
                 <TouchableOpacity onPress={() => setChangelogModalVisible(true)} style={{ backgroundColor: THEME.colors.accentSoft, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: THEME.colors.accent }}>
                   <Text style={{ fontSize: 9, color: THEME.colors.accent, fontFamily: THEME.fonts.retro, fontWeight: 'normal' }}>📋 CHANGELOG</Text>
                 </TouchableOpacity>
