@@ -13,8 +13,8 @@
     "android": {
       "package": "com.diegoqm.watchtracker",
       "adaptiveIcon": {
-        "backgroundColor": "#e62e5c",
-        "foregroundImage": "./assets/images/app_transparent.png"
+        "backgroundColor": "#e72b5b",
+        "foregroundImage": "./assets/images/adaptive_foreground.png"
       },
       "predictiveBackGestureEnabled": false
     },
